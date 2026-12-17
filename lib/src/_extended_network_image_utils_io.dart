@@ -4,17 +4,24 @@ import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'platform.dart';
 
+/// The directory used by the provider and disk cache utilities.
+Directory? cacheImagesDirectory;
+
+Future<Directory> getCacheImagesDirectory() async {
+  return cacheImagesDirectory ??= Directory(
+      join((await getTemporaryDirectory()).path, cacheImageFolderName));
+}
+
 /// Clear the disk cache directory then return if it succeed.
 Future<bool> clearDiskCachedImages({Duration? duration}) async {
   try {
-    final Directory cacheImagesDirectory = Directory(
-        join((await getTemporaryDirectory()).path, cacheImageFolderName));
-    if (cacheImagesDirectory.existsSync()) {
+    final Directory directory = await getCacheImagesDirectory();
+    if (directory.existsSync()) {
       if (duration == null) {
-        cacheImagesDirectory.deleteSync(recursive: true);
+        directory.deleteSync(recursive: true);
       } else {
         final DateTime now = DateTime.now();
-        await for (final FileSystemEntity file in cacheImagesDirectory.list()) {
+        await for (final FileSystemEntity file in directory.list()) {
           final FileStat fs = file.statSync();
           if (now.subtract(duration).isAfter(fs.changed)) {
             file.deleteSync(recursive: true);
@@ -41,15 +48,13 @@ Future<bool> clearDiskCachedImage(String url, {String? cacheKey}) async {
   return true;
 }
 
-String? lastTemporaryDirectory;
-
 /// Get the local file of the cached image
 
 Future<File?> getCachedImageFile(String url, {String? cacheKey}) async {
   try {
     final String key = cacheKey ?? keyToMd5(url);
-    lastTemporaryDirectory ??= (await getTemporaryDirectory()).path;
-    final File file = File(join(lastTemporaryDirectory!, cacheImageFolderName, key));
+    final Directory directory = await getCacheImagesDirectory();
+    final File file = File(join(directory.path, key));
     return file.existsSync() ? file : null;
   } catch (_) {
     return null;
@@ -64,10 +69,9 @@ Future<bool> cachedImageExists(String url, {String? cacheKey}) async {
 /// Get total size of cached image
 Future<int> getCachedSizeBytes() async {
   int size = 0;
-  final Directory cacheImagesDirectory = Directory(
-      join((await getTemporaryDirectory()).path, cacheImageFolderName));
-  if (cacheImagesDirectory.existsSync()) {
-    await for (final FileSystemEntity file in cacheImagesDirectory.list()) {
+  final Directory directory = await getCacheImagesDirectory();
+  if (directory.existsSync()) {
+    await for (final FileSystemEntity file in directory.list()) {
       size += file.statSync().size;
     }
   }

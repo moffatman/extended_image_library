@@ -7,11 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http_client_helper/http_client_helper.dart';
 import 'package:path/path.dart';
-import 'package:path_provider/path_provider.dart';
 
 import 'extended_network_image_provider.dart' as image_provider;
-
-Directory? _cacheImagesDirectory;
 
 class ExtendedNetworkImageProvider
     extends ImageProvider<image_provider.ExtendedNetworkImageProvider>
@@ -170,27 +167,20 @@ class ExtendedNetworkImageProvider
     return result;
   }
 
+  /// Restore a missing disk cache entry before falling back to the network.
+  Future<bool> restoreCacheFile(File file) async => false;
+
   /// Get the image from cache folder.
   Future<Uint8List?> _loadCache(
     ExtendedNetworkImageProvider key,
     StreamController<ImageChunkEvent>? chunkEvents,
     String md5Key,
   ) async {
-    Directory directory;
-    if (_cacheImagesDirectory case final Directory d) {
-      // Directory must exist
-      directory = d;
-    }
-    else {
-      directory = _cacheImagesDirectory = Directory(join((await getTemporaryDirectory()).path, cacheImageFolderName));
-      if (!directory.existsSync()) {
-        directory.createSync(recursive: true);
-      }
-    }
+    final Directory directory = await getCacheImagesDirectory();
     Uint8List? data;
     // exist, try to find cache image file
     final File cacheFlie = File(join(directory.path, md5Key));
-    if (cacheFlie.existsSync()) {
+    if (cacheFlie.existsSync() || await restoreCacheFile(cacheFlie)) {
       if (key.cacheMaxAge != null) {
         final DateTime now = DateTime.now();
         final FileStat fs = cacheFlie.statSync();
